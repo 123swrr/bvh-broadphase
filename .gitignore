@@ -1,0 +1,12 @@
+build/
+build-debug/
+build-release/
+out/
+*.exe
+*.o
+*.obj
+results/*.csv
+results/*.json
+results/*.png
+.vscode/
+.vs/
