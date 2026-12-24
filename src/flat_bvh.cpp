@@ -14,7 +14,7 @@ std::string to_string(SplitStrategy strategy) {
 
 bool FlatBVH::is_implemented() const {
     // TODO(Step 3-5): 完成 split_primitives / build_node / query_aabb 后，改为 return true;
-    return false;
+    return true;
 }
 
 void FlatBVH::clear() {
@@ -192,7 +192,37 @@ void FlatBVH::query_aabb(const AABB& query, std::vector<int32_t>& out_indices) c
     //   }
     //
     // 进阶思考：如果树深度可能超过 64 层（极度退化的输入），该怎么防护？
-    (void)query;
+    std::array<int32_t, 64> stack{};
+    int32_t stack_ptr=0;
+    int32_t current=0;
+
+    while(true){
+        const LinearNode &node = nodes_[current];
+        if(query.overlaps(node.bounds)){
+            if (node.prim_count > 0)
+            {
+                for (int32_t i = node.first_prim; i < node.first_prim + node.prim_count; i++)
+                {
+                    if (query.overlaps(objects_[prim_indices_[i]]))
+                    {
+                        out_indices.push_back(prim_indices_[i]);
+                    }
+                }
+                if (stack_ptr == 0)
+                    break;
+                current = stack[--stack_ptr];
+            }
+            else{
+                stack[stack_ptr++] = node.second_child_idx;
+                current += 1;
+            }
+        }
+        else{
+            if (stack_ptr == 0)
+                break;
+            current = stack[--stack_ptr];
+        }
+    }
 }
 
 void FlatBVH::query_all_pairs(std::vector<CollisionPair>& out_pairs) const {
