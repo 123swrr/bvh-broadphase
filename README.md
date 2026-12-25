@@ -41,14 +41,18 @@ python scripts\visualize.py --results-dir results
 ## Benchmark 对比结果（实测数据，持续更新）
 
 > 环境：Windows MinGW `g++ -std=c++17 -O3`；表中格式为 `AllPair / RangeQ`（单位 `ms`，RangeQ 为 2000 次随机范围查询）。  
-> *注：当前 `FlatBVH (SAH)` 分支尚未实现，后续补全后更新对应列并补充可视化图。*
+> *注：当前 `FlatBVH (SAH)` 为 33 遍扫描基线版（建树约 `21.9–22.5 ms`，后续将优化为 12 桶直方图版本并对比建树加速）。*
 
-| 分布 | N | BruteForce | PointerBVH (48B) | FlatBVH Median (32B) | FlatBVH SAH (32B) | FlatBVH-Median 加速比 |
+| 分布 | N | BruteForce | PointerBVH (48B) | FlatBVH Median (32B) | FlatBVH SAH (32B) | FlatBVH-SAH 加速比 |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Uniform | 10000 | 128.557 / 72.953 | 2.581 / 0.935 | 2.441 / 0.875 | *待实现 SAH* | **52.7× / 83.4×** |
-| Clustered | 10000 | 148.567 / 50.709 | 4.846 / 0.885 | 6.015\* / 0.716 | *待实现 SAH* | **24.7× / 70.8×** |
+| Uniform | 10000 | 122.740 / 66.674 | 2.404 / 0.916 | 2.337 / 0.863 | **2.227 / 0.804** | **55.1× / 82.9×** |
+| Clustered | 10000 | 138.328 / 50.623 | 4.434 / 0.733 | 4.156 / 0.708 | **3.787 / 0.572** | **36.5× / 88.5×** |
 
-*\*注：`Clustered` 单次全量碰撞存在运行时抖动（同版 Median 两次运行在 4.598–6.015 ms 之间），后续将补充多次取中位数结果。*
+| 分布 (N=10000) | 实现 | Build (ms) | Nodes | Depth | 节点大小 |
+| :--- | :--- | ---: | ---: | ---: | ---: |
+| Clustered | PointerBVH | 2.489 | 7711 | 13 | 48 B |
+| Clustered | FlatBVH Median | 2.214 | 7711 | 13 | 32 B |
+| Clustered | FlatBVH SAH (33-scan) | 21.867 | 6623 | 18 | 32 B |
 
 ## 后续扩展方向（面试可聊）
 - **动态更新**：AABB Fat Bounds + Refit 自底向上更新 / 树旋转（参考 Box2D `b2DynamicTree`）

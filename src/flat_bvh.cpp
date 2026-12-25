@@ -68,20 +68,84 @@ int32_t FlatBVH::split_primitives(int32_t start,
     //    若 min_cost >= leaf_cost 且 count 已经不太大，也可以返回 -1
     // 5. 使用 std::partition 按最佳桶索引把 [start, end) 分成两半；
     //    若 partition 结果为 start 或 end（退化），回退到 Median 划分或返回 -1！
-    int32_t axis = centroid_bounds.longest_axis();
-    out_axis = static_cast<uint8_t>(axis);
-    if (centroid_bounds.max[axis] - centroid_bounds.min[axis] < 1e-6f) { return -1; }
-    int32_t mid = (start+end)/2;
-    std::nth_element(
-        prim_indices_.begin() + start,
-        prim_indices_.begin() + mid,
-        prim_indices_.begin() + end,
-        [&](int32_t a, int32_t b)
+    if (strategy == SplitStrategy::Median){
+        int32_t axis = centroid_bounds.longest_axis();
+        out_axis = static_cast<uint8_t>(axis);
+        if (centroid_bounds.max[axis] - centroid_bounds.min[axis] < 1e-6f)
         {
-            return objects_[a].center()[axis] < objects_[b].center()[axis];
+            return -1;
         }
-    );
-    return mid;
+        int32_t mid = (start + end) / 2;
+        std::nth_element(
+            prim_indices_.begin() + start,
+            prim_indices_.begin() + mid,
+            prim_indices_.begin() + end,
+            [&](int32_t a, int32_t b)
+            {
+                return objects_[a].center()[axis] < objects_[b].center()[axis];
+            });
+        return mid;
+    }
+    else if(strategy == SplitStrategy::SAH){
+        float cost = std::numeric_limits<float>::infinity();
+        float best_line=0;
+        std::array <float, 3> gap= {
+            (centroid_bounds.max.x - centroid_bounds.min.x) / 12,
+            (centroid_bounds.max.y - centroid_bounds.min.y) / 12,
+            (centroid_bounds.max.z - centroid_bounds.min.z) / 12
+        };
+        std::array<float, 3> begin = {
+            centroid_bounds.min.x,
+            centroid_bounds.min.y,
+            centroid_bounds.min.z,
+        };
+        for (int32_t axis = 0; axis < 3; axis++)
+        {
+            if (centroid_bounds.max[axis] - centroid_bounds.min[axis] < 1e-6f) continue;
+            for (int32_t gap_scale = 1; gap_scale <= 11; gap_scale++)
+            {
+                float cur_line = begin[axis] + gap_scale * gap[axis];
+                int32_t left_count=0;
+                int32_t right_count=0;
+                AABB left_bounds;
+                AABB right_bounds;
+                for(int32_t i=start;i<end;i++){
+                    if(objects_[prim_indices_[i]].center()[axis]<cur_line){
+                        left_count+=1;
+                        left_bounds.expand(objects_[prim_indices_[i]]);
+                    }
+                    else{
+                        right_count+=1;
+                        right_bounds.expand(objects_[prim_indices_[i]]);
+                    }
+                }
+                if(left_count==0||right_count==0) continue;
+                float cur_cost = left_count * left_bounds.surface_area() + right_count * right_bounds.surface_area();
+                if (cur_cost < cost)
+                {
+                    cost = cur_cost;
+                    out_axis = static_cast<uint8_t>(axis);
+                    best_line = cur_line;
+                }
+            }
+        }
+        auto it = std::partition(
+            prim_indices_.begin() + start,
+            prim_indices_.begin() + end,
+            [&](int32_t id)
+            {
+                return objects_[id].center()[out_axis] < best_line;
+            });
+        int32_t mid = static_cast<int32_t>(it - prim_indices_.begin());
+        if (mid == start || mid == end)
+        {
+            mid = start + (end - start) / 2; // 极端退化兜底
+        }
+        return mid;
+    }
+    else{
+        return -1;
+    }
 }
 
 int32_t FlatBVH::build_node(int32_t start,
