@@ -162,7 +162,7 @@ int32_t FlatBVH::split_primitives(int32_t start,
             AABB bounds;
         };
         float cost = std::numeric_limits<float>::infinity();
-        float best_line = 0;
+        float best_gap = 0;
         std::array<float, 3> offset_scale = {
             12/(centroid_bounds.max.x - centroid_bounds.min.x),
             12/(centroid_bounds.max.y - centroid_bounds.min.y),
@@ -186,49 +186,45 @@ int32_t FlatBVH::split_primitives(int32_t start,
                 buckets[axis][bucket_idx].count+=1;
             }
         }
-        std::array<std::array<Bucket, 12>, 3> left_buckets{};
-        std::array<std::array<Bucket, 12>, 3> right_buckets{};
-        for (int32_t axis = 0; axis < 3; axis++)
-        {
-            for (int32_t order_idx = 1; order_idx <= 11; order_idx++)
-            {
-                left_buckets[axis][order_idx].count = left_buckets[axis][order_idx - 1].count + buckets[axis][order_idx - 1].count;
-                left_buckets[axis][order_idx].bounds.expand(left_buckets[axis][order_idx - 1].bounds);
-                left_buckets[axis][order_idx].bounds.expand(buckets[axis][order_idx - 1].bounds);
-            }
-            for(int32_t reorder_idx=10;reorder_idx>=0;reorder_idx--)
-            {
-                right_buckets[axis][reorder_idx].count = right_buckets[axis][reorder_idx + 1].count + buckets[axis][reorder_idx + 1].count;
-                right_buckets[axis][reorder_idx].bounds.expand(right_buckets[axis][reorder_idx+1].bounds);
-                right_buckets[axis][reorder_idx].bounds.expand(buckets[axis][reorder_idx+1].bounds);
-            }
-        }
+        std::array<Bucket, 12> right_buckets{};
+        std::array<Bucket, 12> left_buckets{};
         for (int32_t axis = 0; axis < 3; axis++)
         {
             if (centroid_bounds.max[axis] - centroid_bounds.min[axis] < 1e-6f)
                 continue;
+            left_buckets={};
+            right_buckets={};   // 重新初始化
+            for (int32_t reorder_idx = 10; reorder_idx >= 0; reorder_idx--)
+            {
+                right_buckets[reorder_idx].count = right_buckets[reorder_idx + 1].count + buckets[axis][reorder_idx + 1].count;
+                right_buckets[reorder_idx].bounds.expand(right_buckets[reorder_idx + 1].bounds);
+                right_buckets[reorder_idx].bounds.expand(buckets[axis][reorder_idx + 1].bounds);
+            }
             for (int32_t gap_scale = 1; gap_scale <= 11; gap_scale++)
             {
-                float cur_line = centroid_bounds.min[axis] + gap_scale * gap[axis];
-                if (left_buckets[axis][gap_scale].count == 0 ||
-                    right_buckets[axis][gap_scale - 1].count == 0)
+                left_buckets[gap_scale].count = left_buckets[gap_scale - 1].count + buckets[axis][gap_scale - 1].count;
+                left_buckets[gap_scale].bounds.expand(left_buckets[gap_scale - 1].bounds);
+                left_buckets[gap_scale].bounds.expand(buckets[axis][gap_scale - 1].bounds);
+                if (left_buckets[gap_scale].count == 0 ||
+                    right_buckets[gap_scale - 1].count == 0)
                 {
                     continue;
                 }
                 float cur_cost = (
-                    left_buckets[axis][gap_scale].count * left_buckets[axis][gap_scale].bounds.surface_area() +
-                    right_buckets[axis][gap_scale-1].count * right_buckets[axis][gap_scale-1].bounds.surface_area()
+                    left_buckets[gap_scale].count * left_buckets[gap_scale].bounds.surface_area() +
+                    right_buckets[gap_scale-1].count * right_buckets[gap_scale-1].bounds.surface_area()
                 );
                 if (cur_cost < cost)
                 {
                     cost = cur_cost;
                     out_axis = static_cast<uint8_t>(axis);
-                    best_line = cur_line;
+                    best_gap = gap_scale;
                 }
             }
         }
         if (!std::isfinite(cost))
             return -1; // 3 个轴全退化时，直接做成叶子！
+        float best_line = centroid_bounds.min[out_axis] + best_gap*gap[out_axis];
         auto it = std::partition(
             prim_indices_.begin() + start,
             prim_indices_.begin() + end,
