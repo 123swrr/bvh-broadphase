@@ -9,7 +9,12 @@
 namespace bvh {
 
 std::string to_string(SplitStrategy strategy) {
-    return strategy == SplitStrategy::Median ? "median" : "sah";
+    switch (strategy) {
+        case SplitStrategy::Median:    return "median";
+        case SplitStrategy::SAH:       return "sah";
+        case SplitStrategy::BinnedSAH: return "binned_sah";
+    }
+    return "unknown";
 }
 
 bool FlatBVH::is_implemented() const {
@@ -129,6 +134,101 @@ int32_t FlatBVH::split_primitives(int32_t start,
                 }
             }
         }
+        auto it = std::partition(
+            prim_indices_.begin() + start,
+            prim_indices_.begin() + end,
+            [&](int32_t id)
+            {
+                return objects_[id].center()[out_axis] < best_line;
+            });
+        int32_t mid = static_cast<int32_t>(it - prim_indices_.begin());
+        if (mid == start || mid == end)
+        {
+            mid = start + (end - start) / 2; // 极端退化兜底
+        }
+        return mid;
+    }
+    else if (strategy == SplitStrategy::BinnedSAH) {
+        // TODO(Step 6): 实现 12 桶直方图 Binned SAH（只扫 1 遍装完 3×12=36 个桶 + 33 次桶合并 + 1 遍 partition）
+        // 提示：
+        //   1. 定义 constexpr int kBuckets = 12; struct Bucket { int32_t count = 0; AABB bounds; };
+        //   2. std::array<std::array<Bucket, kBuckets>, 3> buckets{};
+        //   3. 1 遍遍历 [start, end)，把每个物体同时装进 3 个有效轴对应的桶 (count++, bounds.expand(obj))
+        //   4. 3 个轴 × 11 条缝，只合并桶计算 cost = left_count * left_area + right_count * right_area
+        //   5. 若 best_axis == -1 返回 -1；否则设 out_axis = best_axis，并用 std::partition 按桶号 <= best_bucket 划分
+        struct Bucket
+        {
+            int32_t count = 0;
+            AABB bounds;
+        };
+        float cost = std::numeric_limits<float>::infinity();
+        float best_line = 0;
+        std::array<float, 3> offset_scale = {
+            12/(centroid_bounds.max.x - centroid_bounds.min.x),
+            12/(centroid_bounds.max.y - centroid_bounds.min.y),
+            12/(centroid_bounds.max.z - centroid_bounds.min.z)};
+        std::array<float, 3> gap = {
+            (centroid_bounds.max.x - centroid_bounds.min.x) / 12,
+            (centroid_bounds.max.y - centroid_bounds.min.y) / 12,
+            (centroid_bounds.max.z - centroid_bounds.min.z) / 12};
+        std::array<std::array<Bucket, 12>, 3> buckets{};
+        for (int32_t idx = start; idx < end; idx++)
+        {
+            AABB& cur_object = objects_[prim_indices_[idx]];
+            const Vec3 c = cur_object.center();
+            for (int32_t axis = 0; axis < 3; axis++)
+            {
+                if (gap[axis] * 12 < 1e-6)
+                    continue;
+                float offset = (c[axis] - centroid_bounds.min[axis]) * offset_scale[axis];
+                int32_t bucket_idx = std::clamp(static_cast<int32_t>(offset), 0, 11);
+                buckets[axis][bucket_idx].bounds.expand(cur_object);
+                buckets[axis][bucket_idx].count+=1;
+            }
+        }
+        std::array<std::array<Bucket, 12>, 3> left_buckets{};
+        std::array<std::array<Bucket, 12>, 3> right_buckets{};
+        for (int32_t axis = 0; axis < 3; axis++)
+        {
+            for (int32_t order_idx = 1; order_idx <= 11; order_idx++)
+            {
+                left_buckets[axis][order_idx].count = left_buckets[axis][order_idx - 1].count + buckets[axis][order_idx - 1].count;
+                left_buckets[axis][order_idx].bounds.expand(left_buckets[axis][order_idx - 1].bounds);
+                left_buckets[axis][order_idx].bounds.expand(buckets[axis][order_idx - 1].bounds);
+            }
+            for(int32_t reorder_idx=10;reorder_idx>=0;reorder_idx--)
+            {
+                right_buckets[axis][reorder_idx].count = right_buckets[axis][reorder_idx + 1].count + buckets[axis][reorder_idx + 1].count;
+                right_buckets[axis][reorder_idx].bounds.expand(right_buckets[axis][reorder_idx+1].bounds);
+                right_buckets[axis][reorder_idx].bounds.expand(buckets[axis][reorder_idx+1].bounds);
+            }
+        }
+        for (int32_t axis = 0; axis < 3; axis++)
+        {
+            if (centroid_bounds.max[axis] - centroid_bounds.min[axis] < 1e-6f)
+                continue;
+            for (int32_t gap_scale = 1; gap_scale <= 11; gap_scale++)
+            {
+                float cur_line = centroid_bounds.min[axis] + gap_scale * gap[axis];
+                if (left_buckets[axis][gap_scale].count == 0 ||
+                    right_buckets[axis][gap_scale - 1].count == 0)
+                {
+                    continue;
+                }
+                float cur_cost = (
+                    left_buckets[axis][gap_scale].count * left_buckets[axis][gap_scale].bounds.surface_area() +
+                    right_buckets[axis][gap_scale-1].count * right_buckets[axis][gap_scale-1].bounds.surface_area()
+                );
+                if (cur_cost < cost)
+                {
+                    cost = cur_cost;
+                    out_axis = static_cast<uint8_t>(axis);
+                    best_line = cur_line;
+                }
+            }
+        }
+        if (!std::isfinite(cost))
+            return -1; // 3 个轴全退化时，直接做成叶子！
         auto it = std::partition(
             prim_indices_.begin() + start,
             prim_indices_.begin() + end,

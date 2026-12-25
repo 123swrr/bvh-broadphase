@@ -9,8 +9,9 @@
 namespace bvh {
 
 enum class SplitStrategy {
-    Median, // 按物体中心点中位数二分（简单稳定，树高度接近平衡）
-    SAH     // Surface Area Heuristic 分桶近似（聚类场景下显著减少无效遍历）
+    Median,    // 按物体中心点中位数二分（简单稳定，树高度接近平衡）
+    SAH,       // Surface Area Heuristic（33 遍扫描基线版）
+    BinnedSAH  // 12 桶直方图近似 SAH（单遍装桶 + 33 次桶合并，建树大幅提速）
 };
 
 std::string to_string(SplitStrategy strategy);

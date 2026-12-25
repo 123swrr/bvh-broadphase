@@ -169,9 +169,11 @@ int main(int argc, char** argv) {
                 print_row(r);
             }
 
-            // 3. FlatBVH (Median & SAH)
+            // 3. FlatBVH (Median, SAH, BinnedSAH)
             if (has_flat) {
-                for (auto strat : {bvh::SplitStrategy::Median, bvh::SplitStrategy::SAH}) {
+                for (auto strat : {bvh::SplitStrategy::Median,
+                                   bvh::SplitStrategy::SAH,
+                                   bvh::SplitStrategy::BinnedSAH}) {
                     bvh::FlatBVH flat_bvh;
                     std::vector<bvh::CollisionPair> pairs;
                     auto t0 = Clock::now();
@@ -191,9 +193,9 @@ int main(int argc, char** argv) {
                     do_not_optimize(total_hits);
 
                     const auto st = flat_bvh.stats();
-                    const std::string label = strat == bvh::SplitStrategy::Median
-                                                  ? "FlatBVH_Median"
-                                                  : "FlatBVH_SAH";
+                    std::string label = "FlatBVH_Median";
+                    if (strat == bvh::SplitStrategy::SAH) label = "FlatBVH_SAH";
+                    else if (strat == bvh::SplitStrategy::BinnedSAH) label = "FlatBVH_BinnedSAH";
                     BenchRow r{bvh::to_string(dist), n, label,
                                ms_since(t0, t1), ms_since(t1, t2), ms_since(t3, t4),
                                pairs.size(), st.node_count, st.max_depth, st.node_size_bytes,
@@ -221,10 +223,10 @@ int main(int argc, char** argv) {
     const auto viz_scene = bvh::generate_scene(300, bvh::SceneDistribution::Clustered, 42, 100.0f);
     bvh::FlatBVH viz_bvh;
     if (has_flat) {
-        viz_bvh.build(viz_scene, bvh::SplitStrategy::SAH, 4);
+        viz_bvh.build(viz_scene, bvh::SplitStrategy::BinnedSAH, 4);
     } else {
         // 即使 TODO 尚未完成，也导出物体列表方便脚本先画出场景分布
-        viz_bvh.build(viz_scene, bvh::SplitStrategy::SAH, 4);
+        viz_bvh.build(viz_scene, bvh::SplitStrategy::BinnedSAH, 4);
     }
     const std::string json_path = out_dir + "/bvh_snapshot.json";
     viz_bvh.export_snapshot_json(json_path, 5);

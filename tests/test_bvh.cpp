@@ -134,7 +134,9 @@ void test_degenerate_cases_for_flat_bvh() {
 
     const auto queries = bvh::generate_queries(50, 99, 100.0f, 8.0f);
 
-    for (auto strat : {bvh::SplitStrategy::Median, bvh::SplitStrategy::SAH}) {
+    for (auto strat : {bvh::SplitStrategy::Median,
+                       bvh::SplitStrategy::SAH,
+                       bvh::SplitStrategy::BinnedSAH}) {
         const std::string tag = "FlatBVH_" + bvh::to_string(strat);
 
         flat.build({}, strat, 4);
@@ -157,7 +159,7 @@ void test_degenerate_cases_for_flat_bvh() {
         }
     }
 
-    std::cout << "[PASS] FlatBVH (Median & SAH) oracle & edge-case tests\n";
+    std::cout << "[PASS] FlatBVH (Median, SAH & BinnedSAH) oracle & edge-case tests\n";
 }
 
 } // namespace
