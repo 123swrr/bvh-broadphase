@@ -15,6 +15,7 @@ add_library(bvh_core STATIC
     src/pointer_bvh.cpp
     src/flat_bvh.cpp
     src/narrowphase.cpp
+    src/sphere_physics.cpp
 )
 
 target_include_directories(bvh_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
@@ -33,6 +34,9 @@ target_link_libraries(bvh_tests PRIVATE bvh_core)
 
 add_executable(narrowphase_tests tests/test_narrowphase.cpp)
 target_link_libraries(narrowphase_tests PRIVATE bvh_core)
+
+add_executable(sphere_physics_tests tests/test_sphere_physics.cpp)
+target_link_libraries(sphere_physics_tests PRIVATE bvh_core)
 
 add_library(bvh_broadphase SHARED src/c_api.cpp)
 target_compile_definitions(bvh_broadphase PRIVATE BVH_BUILD_DLL)
