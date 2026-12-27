@@ -49,6 +49,8 @@ public:
 
     BvhStats stats() const;
 
+    const std::vector<LinearNode>& nodes() const { return nodes_; }
+
     // 导出前 max_depth 层的包围盒与原始物体到 JSON，供 scripts/visualize.py 可视化
     bool export_snapshot_json(const std::string& filepath, int max_depth = 5) const;
 

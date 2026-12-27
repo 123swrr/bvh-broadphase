@@ -14,6 +14,7 @@ add_library(bvh_core STATIC
     src/brute_force.cpp
     src/pointer_bvh.cpp
     src/flat_bvh.cpp
+    src/narrowphase.cpp
 )
 
 target_include_directories(bvh_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
@@ -29,6 +30,13 @@ target_link_libraries(bvh_bench PRIVATE bvh_core)
 
 add_executable(bvh_tests tests/test_bvh.cpp)
 target_link_libraries(bvh_tests PRIVATE bvh_core)
+
+add_executable(narrowphase_tests tests/test_narrowphase.cpp)
+target_link_libraries(narrowphase_tests PRIVATE bvh_core)
+
+add_library(bvh_broadphase SHARED src/c_api.cpp)
+target_compile_definitions(bvh_broadphase PRIVATE BVH_BUILD_DLL)
+target_link_libraries(bvh_broadphase PRIVATE bvh_core)
 
 enable_testing()
 add_test(NAME bvh_unit_tests COMMAND bvh_tests)
