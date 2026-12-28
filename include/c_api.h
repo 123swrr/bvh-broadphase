@@ -18,9 +18,10 @@
 extern "C" {
 #endif
 
-#define BVH_ABI_VERSION 1
+#define BVH_ABI_VERSION 2
 
 typedef struct BvhWorld BvhWorld;
+typedef struct BvhPhysWorld BvhPhysWorld;
 
 typedef enum BvhAlgorithm {
     BVH_ALGO_BRUTE_FORCE = 0,
@@ -60,6 +61,49 @@ typedef struct BvhRunStats {
     int32_t max_depth;
     int32_t node_size_bytes;
 } BvhRunStats;
+
+typedef struct BvhVec3 {
+    float x;
+    float y;
+    float z;
+} BvhVec3;
+
+typedef struct BvhSphereBody {
+    BvhVec3 position;
+    BvhVec3 velocity;
+    float radius;
+    float inv_mass;          /* 1 / mass; 0 denotes an immovable static body. */
+} BvhSphereBody;
+
+typedef struct BvhContact {
+    int32_t a;
+    int32_t b;
+    BvhVec3 normal;          /* Unit vector pointing from body a toward body b. */
+    float penetration;
+    BvhVec3 point;
+} BvhContact;
+
+typedef struct BvhPhysConfig {
+    BvhVec3 gravity;
+    float restitution;
+    float slop;
+    float correction_percent;
+    BvhAabb world_bounds;
+    int32_t algo;            /* One of BvhAlgorithm values. */
+    int32_t max_leaf_size;
+} BvhPhysConfig;
+
+typedef struct BvhPhysStepStats {
+    double broadphase_ms;
+    double narrowphase_ms;
+    double solver_ms;
+    int32_t candidate_pairs;
+    int32_t contact_count;
+    int32_t node_count;
+    int32_t leaf_count;
+    int32_t max_depth;
+    int32_t node_size_bytes;
+} BvhPhysStepStats;
 
 /* Returns BVH_ABI_VERSION so hosts (e.g. Unity C#) can verify DLL compatibility. */
 BVH_API int32_t bvh_abi_version(void);
@@ -123,6 +167,49 @@ BVH_API int32_t bvh_world_query_aabb(
  */
 BVH_API int32_t bvh_world_export_nodes(
     const BvhWorld* world,
+    int32_t max_depth,
+    BvhNodeInfo* out_nodes,
+    int32_t max_nodes);
+
+/* ------------------------------------------------------------------------- */
+/* Full 3-stage sphere physics world (Broadphase -> Narrowphase -> Solver)   */
+/* ------------------------------------------------------------------------- */
+
+BVH_API BvhPhysWorld* bvh_phys_create(void);
+BVH_API void bvh_phys_destroy(BvhPhysWorld* world);
+BVH_API void bvh_phys_clear(BvhPhysWorld* world);
+
+BVH_API int32_t bvh_phys_set_config(
+    BvhPhysWorld* world,
+    const BvhPhysConfig* config);
+
+/* Adds a sphere body and returns its 0-based index, or < 0 on error. */
+BVH_API int32_t bvh_phys_add_body(
+    BvhPhysWorld* world,
+    const BvhSphereBody* body);
+
+BVH_API int32_t bvh_phys_body_count(const BvhPhysWorld* world);
+
+BVH_API int32_t bvh_phys_step(
+    BvhPhysWorld* world,
+    float dt,
+    BvhPhysStepStats* out_stats);
+
+/* Copies up to max_bodies states into caller-owned buffer. Returns count written. */
+BVH_API int32_t bvh_phys_get_bodies(
+    const BvhPhysWorld* world,
+    BvhSphereBody* out_bodies,
+    int32_t max_bodies);
+
+/* Copies up to max_contacts contacts from the last step. Returns count written. */
+BVH_API int32_t bvh_phys_get_contacts(
+    const BvhPhysWorld* world,
+    BvhContact* out_contacts,
+    int32_t max_contacts);
+
+/* Exports FlatBVH nodes up to max_depth (inclusive) from the last step. */
+BVH_API int32_t bvh_phys_export_nodes(
+    const BvhPhysWorld* world,
     int32_t max_depth,
     BvhNodeInfo* out_nodes,
     int32_t max_nodes);
