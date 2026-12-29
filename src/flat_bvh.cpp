@@ -18,7 +18,6 @@ std::string to_string(SplitStrategy strategy) {
 }
 
 bool FlatBVH::is_implemented() const {
-    // TODO(Step 3-5): 完成 split_primitives / build_node / query_aabb 后，改为 return true;
     return true;
 }
 
@@ -52,27 +51,6 @@ int32_t FlatBVH::split_primitives(int32_t start,
                                   const AABB& centroid_bounds,
                                   SplitStrategy strategy,
                                   uint8_t& out_axis) {
-    // TODO(Step 3): 实现两种切分策略，返回切分下标 mid（满足 start < mid < end），
-    //               若所有物体中心点重合无法切分，返回 -1（调用方应退化为叶子节点）
-    //
-    // --- 策略 A: SplitStrategy::Median ---
-    // 1. axis = centroid_bounds.longest_axis(); out_axis = static_cast<uint8_t>(axis);
-    // 2. 若 centroid_bounds.max[axis] - centroid_bounds.min[axis] < 1e-6f，返回 -1
-    // 3. mid = start + (end - start) / 2;
-    // 4. 用 std::nth_element 按物体 center()[axis] 把 [start, end) 划分到 mid 两侧
-    // 5. 返回 mid
-    //
-    // --- 策略 B: SplitStrategy::SAH (分桶 Surface Area Heuristic，推荐 kBuckets = 12) ---
-    // 原理：代价 Cost(L, R) = C_trav + (Area(L) / Area(P)) * Count(L) + (Area(R) / Area(P)) * Count(R)
-    // 1. 在三个轴中（或先在最长轴上）分别尝试划分到 kBuckets 个桶：
-    //      struct Bucket { int count = 0; AABB bounds; };
-    // 2. 统计每个物体落入的桶编号 b ∈ [0, kBuckets - 1]，合并包围盒和数量
-    // 3. 枚举 kBuckets - 1 个切分面（左桶 0..i，右桶 i+1..kBuckets-1），
-    //    计算前缀/后缀包围盒表面积与数量，取 Cost 最小的切分面
-    // 4. 别忘了对比“不切分直接当叶子”的代价 (leaf_cost = count)：
-    //    若 min_cost >= leaf_cost 且 count 已经不太大，也可以返回 -1
-    // 5. 使用 std::partition 按最佳桶索引把 [start, end) 分成两半；
-    //    若 partition 结果为 start 或 end（退化），回退到 Median 划分或返回 -1！
     if (strategy == SplitStrategy::Median){
         int32_t axis = centroid_bounds.longest_axis();
         out_axis = static_cast<uint8_t>(axis);
@@ -149,13 +127,6 @@ int32_t FlatBVH::split_primitives(int32_t start,
         return mid;
     }
     else if (strategy == SplitStrategy::BinnedSAH) {
-        // TODO(Step 6): 实现 12 桶直方图 Binned SAH（只扫 1 遍装完 3×12=36 个桶 + 33 次桶合并 + 1 遍 partition）
-        // 提示：
-        //   1. 定义 constexpr int kBuckets = 12; struct Bucket { int32_t count = 0; AABB bounds; };
-        //   2. std::array<std::array<Bucket, kBuckets>, 3> buckets{};
-        //   3. 1 遍遍历 [start, end)，把每个物体同时装进 3 个有效轴对应的桶 (count++, bounds.expand(obj))
-        //   4. 3 个轴 × 11 条缝，只合并桶计算 cost = left_count * left_area + right_count * right_area
-        //   5. 若 best_axis == -1 返回 -1；否则设 out_axis = best_axis，并用 std::partition 按桶号 <= best_bucket 划分
         struct Bucket
         {
             int32_t count = 0;
@@ -249,34 +220,6 @@ int32_t FlatBVH::build_node(int32_t start,
                             SplitStrategy strategy,
                             int max_leaf_size,
                             size_t depth) {
-    // TODO(Step 4): 前序 DFS 构建扁平数组 LinearNode（无指针！）
-    //
-    // 关键不变式 (务必想通再敲！):
-    //   int32_t my_idx = static_cast<int32_t>(nodes_.size());
-    //   nodes_.emplace_back(); // 先占位！注意后续递归可能导致 vector 引用失效，所以一律用下标 nodes_[my_idx] 访问！
-    //
-    // 实现步骤提示：
-    // 1. 更新 stats_.node_count 和 stats_.max_depth
-    // 2. 计算 [start, end) 总包围盒 total_bounds 和中心点包围盒 centroid_bounds
-    //    写入 nodes_[my_idx].bounds = total_bounds
-    // 3. 叶子条件：int32_t count = end - start;
-    //    若 count <= max_leaf_size，或者 split_primitives(...) 返回 -1（退化），
-    //    或者 count > std::numeric_limits<uint16_t>::max() 时的保护处理：
-    //      nodes_[my_idx].first_prim = start;
-    //      nodes_[my_idx].prim_count = static_cast<uint16_t>(count);
-    //      stats_.leaf_count++;
-    //      return my_idx;
-    // 4. 内部节点：
-    //      uint8_t axis = 0;
-    //      int32_t mid = split_primitives(start, end, centroid_bounds, strategy, axis);
-    //      nodes_[my_idx].axis = axis;
-    //      nodes_[my_idx].prim_count = 0;
-    //      // 左孩子紧跟在 my_idx + 1 位置！（前序布局）
-    //      build_node(start, mid, strategy, max_leaf_size, depth + 1);
-    //      // 右孩子返回的下标存进 second_child_idx
-    //      int32_t right_idx = build_node(mid, end, strategy, max_leaf_size, depth + 1);
-    //      nodes_[my_idx].second_child_idx = right_idx;
-    //      return my_idx;
     AABB total_bounds;
     AABB centroid_bounds;
     int32_t my_idx = static_cast<int32_t>(nodes_.size());
@@ -319,39 +262,6 @@ void FlatBVH::query_aabb(const AABB& query, std::vector<int32_t>& out_indices) c
     out_indices.clear();
     if (nodes_.empty()) return;
 
-    // TODO(Step 5): 使用显式固定大小栈做非递归迭代查询（零堆分配、缓存友好！）
-    //
-    // 实现步骤提示：
-    //   std::array<int32_t, 64> stack{};
-    //   int32_t stack_ptr = 0;
-    //   int32_t current = 0;
-    //
-    //   while (true) {
-    //       const LinearNode& node = nodes_[current];
-    //       if (node.bounds.overlaps(query)) {
-    //           if (node.prim_count > 0) {
-    //               // 叶子节点：逐个精确测试 AABB
-    //               for (int32_t i = 0; i < node.prim_count; ++i) {
-    //                   int32_t obj_idx = prim_indices_[node.first_prim + i];
-    //                   if (objects_[obj_idx].overlaps(query)) {
-    //                       out_indices.push_back(obj_idx);
-    //                   }
-    //               }
-    //               if (stack_ptr == 0) break;
-    //               current = stack[--stack_ptr];
-    //           } else {
-    //               // 内部节点：把右孩子压栈，紧接着访问左孩子 (current + 1)，顺着内存连续方向走！
-    //               stack[stack_ptr++] = node.second_child_idx;
-    //               current = current + 1;
-    //           }
-    //       } else {
-    //           // 未相交，直接剪枝并弹出下一个待查节点
-    //           if (stack_ptr == 0) break;
-    //           current = stack[--stack_ptr];
-    //       }
-    //   }
-    //
-    // 进阶思考：如果树深度可能超过 64 层（极度退化的输入），该怎么防护？
     std::array<int32_t, 64> stack{};
     int32_t stack_ptr=0;
     int32_t current=0;

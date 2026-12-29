@@ -19,21 +19,6 @@ void resolve_contact_impulse(SphereBody& a,
                              SphereBody& b,
                              const Contact& contact,
                              float restitution) {
-    // TODO(Step 1): 实现冲量反弹（改速度）
-    //
-    // 实现提示：
-    // 1. 计算总反质量 inv_mass_sum = a.inv_mass + b.inv_mass
-    //    如果 inv_mass_sum <= 0.0f（两个都是静态物体），直接 return 防除零
-    // 2. 计算相对速度 v_rel = b.velocity - a.velocity（站在 a 看 b 怎么动）
-    // 3. 计算法向相对速度 vn = dot(v_rel, contact.normal)
-    //    如果 vn > 0.0f（正在分开），直接 return！千万别把分开的球拉回来！
-    // 4. 计算冲量标量：
-    //      float j = -(1.0f + restitution) * vn / inv_mass_sum;
-    //      Vec3 impulse = contact.normal * j;
-    // 5. 按牛顿第三定律施加反向/正向速度变化：
-    //      a.velocity -= impulse * a.inv_mass;
-    //      b.velocity += impulse * b.inv_mass;
-
     // 1、计算冲量,记法线方向为 n，冲量大小为I，碰撞法线方向的速度大小为v，
     // Ia*n=ma(va'-va)*n=>va'=va+inv_ma*Ia, Ib*n=mb(vb'-vb)*n=>vb'=vb+inv_mb*Ib,Ia*n=-Ib*n
     // va'=va+inv_ma*I, vb'=vb-inv_mb*I
@@ -59,18 +44,6 @@ void correct_contact_position(SphereBody& a,
                               const Contact& contact,
                               float slop,
                               float percent) {
-    // TODO(Step 2): 实现位置修正（防穿模下沉）
-    //
-    // 实现提示：
-    // 1. 计算 inv_mass_sum = a.inv_mass + b.inv_mass，如果 <= 0.0f 直接 return
-    // 2. 计算超出容差的部分：float depth = std::max(contact.penetration - slop, 0.0f);
-    //    如果 depth <= 0.0f 直接 return
-    // 3. 计算修正向量：
-    //      Vec3 correction = contact.normal * (depth / inv_mass_sum * percent);
-    // 4. 沿法线反方向推开 a，沿法线正方向推开 b：
-    //      a.position -= correction * a.inv_mass;
-    //      b.position += correction * b.inv_mass;
-
     // 记重叠部分的长度为 delta, 方向为n, 并规定质量越大的物体位移修正越小，即位移正比于质量的的倒数；
     // delta_a + delta_b = delta;
     // delta_a = k*inv_ma; delta_b = k*inv_mb;
@@ -88,23 +61,6 @@ void correct_contact_position(SphereBody& a,
 void resolve_wall_bounds(SphereBody& body,
                          const AABB& bounds,
                          float restitution) {
-    // TODO(Step 3): 实现 6 面玻璃箱边界墙反弹
-    //
-    // 实现提示：
-    // 1. 如果是静态物体（body.inv_mass <= 0.0f），直接 return
-    // 2. 循环 int axis = 0; axis < 3; ++axis：
-    //    - 计算最小/最大合法球心：
-    //        float lo = bounds.min[axis] + body.radius;
-    //        float hi = bounds.max[axis] - body.radius;
-    //    - 若 body.position[axis] < lo：
-    //        body.position[axis] = lo;
-    //        若 body.velocity[axis] < 0.0f：
-    //          body.velocity[axis] = -body.velocity[axis] * restitution;
-    //    - 若 body.position[axis] > hi：
-    //        body.position[axis] = hi;
-    //        若 body.velocity[axis] > 0.0f：
-    //          body.velocity[axis] = -body.velocity[axis] * restitution;
-
     if(body.inv_mass<=0.0f) return;
     for(int32_t axis=0;axis<3;axis++)
     {

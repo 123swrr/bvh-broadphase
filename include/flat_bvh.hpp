@@ -35,7 +35,6 @@ public:
 
     static_assert(sizeof(LinearNode) == 32, "LinearNode must be exactly 32 bytes (2 nodes per 64B cache line)");
 
-    // 完成 src/flat_bvh.cpp 中的 TODO 后，请将此函数改为返回 true
     bool is_implemented() const;
 
     void build(const std::vector<AABB>& objects,

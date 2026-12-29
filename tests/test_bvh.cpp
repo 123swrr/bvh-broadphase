@@ -93,7 +93,7 @@ void verify_against_oracle(const std::string& name,
 void test_degenerate_cases_for_pointer_bvh() {
     bvh::PointerBVH ptr;
     if (!ptr.is_implemented()) {
-        std::cout << "[PENDING] PointerBVH tests skipped (complete TODO Step 1-2 in src/pointer_bvh.cpp)\n";
+        std::cout << "[SKIP] PointerBVH tests skipped (not implemented)\n";
         return;
     }
 
@@ -128,7 +128,7 @@ void test_degenerate_cases_for_pointer_bvh() {
 void test_degenerate_cases_for_flat_bvh() {
     bvh::FlatBVH flat;
     if (!flat.is_implemented()) {
-        std::cout << "[PENDING] FlatBVH tests skipped (complete TODO Step 3-5 in src/flat_bvh.cpp)\n";
+        std::cout << "[SKIP] FlatBVH tests skipped (not implemented)\n";
         return;
     }
 

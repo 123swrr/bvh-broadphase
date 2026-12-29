@@ -10,7 +10,6 @@ PointerBVH::~PointerBVH() {
 }
 
 bool PointerBVH::is_implemented() const {
-    // TODO(Step 1-2): 完成 build_recursive / destroy_recursive / query_aabb_recursive 后，改为 return true;
     return true;
 }
 
@@ -23,13 +22,6 @@ void PointerBVH::clear() {
 }
 
 void PointerBVH::destroy_recursive(Node* node) {
-    // TODO(Step 1): 后序遍历释放堆上分配的节点内存
-    // 提示：
-    //   if (!node) return;
-    //   destroy_recursive(node->left);
-    //   destroy_recursive(node->right);
-    //   delete node;
-    // 面试追问：为什么析构函数要禁用拷贝构造/赋值 (Rule of Three/Five)？
     if (node == nullptr){ return; }
     destroy_recursive(node->left);
     destroy_recursive(node->right);
@@ -53,21 +45,6 @@ PointerBVH::Node* PointerBVH::build_recursive(int32_t start,
                                               int32_t end,
                                               int max_leaf_size,
                                               size_t depth) {
-    // TODO(Step 1): 递归构建指针式 BVH（切分策略使用简单的中位数二分即可）
-    //
-    // 实现步骤提示：
-    // 1. 创建一个新节点 Node* node = new Node(); 并更新 stats_.node_count 和 stats_.max_depth
-    // 2. 计算 [start, end) 内所有物体的总包围盒 node->bounds，以及所有物体中心点的包围盒 centroid_bounds
-    // 3. 递归终止条件：如果 count = (end - start) <= max_leaf_size：
-    //      node->first_prim = start;
-    //      node->prim_count = count;
-    //      stats_.leaf_count++;
-    //      return node;
-    // 4. 选择切分轴：axis = centroid_bounds.longest_axis()
-    // 5. 如果该轴跨度几乎为 0（所有中心点重合的退化情况），直接做成叶子节点返回，防止无限递归！
-    // 6. 使用 std::nth_element 按物体 center()[axis] 把 [start, end) 分成两半：mid = start + count / 2
-    //      思考：为什么这里用 std::nth_element (平均 O(N)) 而不是 std::sort (O(N log N))？
-    // 7. 递归构建左子树 [start, mid) 和右子树 [mid, end)，返回 node。
     Node* node = new Node();
     AABB aabb;
     AABB centroid_bounds;
@@ -115,14 +92,6 @@ void PointerBVH::query_aabb(const AABB& query, std::vector<int32_t>& out_indices
 void PointerBVH::query_aabb_recursive(const Node* node,
                                       const AABB& query,
                                       std::vector<int32_t>& out_indices) const {
-    // TODO(Step 2): 递归查询与 query 相交的所有物体下标
-    //
-    // 实现步骤提示：
-    // 1. 如果 !node 或 !node->bounds.overlaps(query)，直接剪枝返回
-    // 2. 如果是叶子节点 (node->prim_count > 0)：
-    //      遍历 [first_prim, first_prim + prim_count)，检查 objects_[idx].overlaps(query)
-    //      若相交则 out_indices.push_back(idx)
-    // 3. 否则分别递归查询 node->left 和 node->right
     if (node == nullptr || !node->bounds.overlaps(query))
     {
         return;

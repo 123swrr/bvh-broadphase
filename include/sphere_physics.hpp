@@ -45,9 +45,7 @@ struct PhysicsStepStats {
     BvhStats bvh_stats{};
 };
 
-// 下面 3 个核心求解函数是待手写模块（见 src/sphere_physics.cpp）：
-
-// 1. 冲量反弹（改速度）：仅在两球相互靠近 (vn < 0) 时施加冲量
+// 冲量反弹（改速度）：仅在两球相互靠近 (vn < 0) 时施加冲量
 void resolve_contact_impulse(SphereBody& a,
                              SphereBody& b,
                              const Contact& contact,

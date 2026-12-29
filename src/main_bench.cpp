@@ -91,10 +91,10 @@ int main(int argc, char** argv) {
     const bool has_flat = flat_probe.is_implemented();
 
     if (!has_ptr) {
-        std::cout << "[INFO] PointerBVH is pending TODO Step 1-2 (src/pointer_bvh.cpp)\n";
+        std::cout << "[INFO] PointerBVH is not implemented.\n";
     }
     if (!has_flat) {
-        std::cout << "[INFO] FlatBVH is pending TODO Step 3-5 (src/flat_bvh.cpp)\n";
+        std::cout << "[INFO] FlatBVH is not implemented.\n";
     }
     std::cout << "\n";
 
@@ -223,9 +223,6 @@ int main(int argc, char** argv) {
     const auto viz_scene = bvh::generate_scene(300, bvh::SceneDistribution::Clustered, 42, 100.0f);
     bvh::FlatBVH viz_bvh;
     if (has_flat) {
-        viz_bvh.build(viz_scene, bvh::SplitStrategy::BinnedSAH, 4);
-    } else {
-        // 即使 TODO 尚未完成，也导出物体列表方便脚本先画出场景分布
         viz_bvh.build(viz_scene, bvh::SplitStrategy::BinnedSAH, 4);
     }
     const std::string json_path = out_dir + "/bvh_snapshot.json";

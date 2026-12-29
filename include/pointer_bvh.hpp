@@ -17,7 +17,6 @@ public:
     PointerBVH(const PointerBVH&) = delete;
     PointerBVH& operator=(const PointerBVH&) = delete;
 
-    // 完成 src/pointer_bvh.cpp 中的 TODO 后，请将此函数改为返回 true
     bool is_implemented() const;
 
     void build(const std::vector<AABB>& objects, int max_leaf_size = 4);
